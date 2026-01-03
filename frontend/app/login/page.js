@@ -26,10 +26,11 @@ export default function LoginPage() {
             const token = data.token;
 
             Cookies.set("token", token, {
-                expires: 1,
-                secure: true,
-                sameSite: "None",
-            });
+  		expires: 1,
+  		sameSite: "Lax",
+  		secure: false,
+		});
+
 
             try {
                 const decoded = jwtDecode(token);

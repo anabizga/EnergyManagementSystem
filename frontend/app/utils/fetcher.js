@@ -1,8 +1,11 @@
+"use client";
+
 import Cookies from "js-cookie";
 
 export async function apiFetch(url, options = {}) {
     const token = typeof window !== "undefined" ? Cookies.get("token") : null;
-
+    console.log("TOKEEEEN", token);
+		
     const headers = {
         "Content-Type": "application/json",
         ...(token && {Authorization: `Bearer ${token}`}),
@@ -11,7 +14,6 @@ export async function apiFetch(url, options = {}) {
 
     const response = await fetch(url, {...options, 
         headers,
-        credentials: "include",
     });
 
     let data = null;
