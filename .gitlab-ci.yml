@@ -3,46 +3,63 @@ stages:
   - deploy
 
 variables:
-  DOCKER_TLS_CERTDIR: ""
   IMAGE_TAG: latest
 
 # =========================
-# BUILD IMAGES
+# BUILD IMAGES (KANIKO)
 # =========================
 build-images:
   stage: build
-  image: docker:latest
-  services:
-    - docker:dind
-  privileged: true
-
-  before_script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
   script:
-    - docker build -t "$CI_REGISTRY_IMAGE/authorization-service:$IMAGE_TAG" auth-microservice
-    - docker push "$CI_REGISTRY_IMAGE/authorization-service:$IMAGE_TAG"
+    # Auth la GitLab Container Registry
+    - mkdir -p /kaniko/.docker
+    - |
+      echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" \
+      > /kaniko/.docker/config.json
 
-    - docker build -t "$CI_REGISTRY_IMAGE/userinfo-management-microservice:$IMAGE_TAG" user-microservice
-    - docker push "$CI_REGISTRY_IMAGE/userinfo-management-microservice:$IMAGE_TAG"
+    # Build + push imagini
+    - /kaniko/executor
+      --context auth-microservice
+      --dockerfile auth-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/authorization-service:$IMAGE_TAG
 
-    - docker build -t "$CI_REGISTRY_IMAGE/device-management-microservice:$IMAGE_TAG" device-microservice
-    - docker push "$CI_REGISTRY_IMAGE/device-management-microservice:$IMAGE_TAG"
+    - /kaniko/executor
+      --context user-microservice
+      --dockerfile user-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/userinfo-management-microservice:$IMAGE_TAG
 
-    - docker build -t "$CI_REGISTRY_IMAGE/customersupport-microservice:$IMAGE_TAG" customersupport-microservice
-    - docker push "$CI_REGISTRY_IMAGE/customersupport-microservice:$IMAGE_TAG"
+    - /kaniko/executor
+      --context device-microservice
+      --dockerfile device-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/device-management-microservice:$IMAGE_TAG
 
-    - docker build -t "$CI_REGISTRY_IMAGE/loadbalancer-service:$IMAGE_TAG" loadbalancing-service
-    - docker push "$CI_REGISTRY_IMAGE/loadbalancer-service:$IMAGE_TAG"
+    - /kaniko/executor
+      --context customersupport-microservice
+      --dockerfile customersupport-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/customersupport-microservice:$IMAGE_TAG
 
-    - docker build -t "$CI_REGISTRY_IMAGE/monitoring-microservice:$IMAGE_TAG" monitoring-microservice
-    - docker push "$CI_REGISTRY_IMAGE/monitoring-microservice:$IMAGE_TAG"
+    - /kaniko/executor
+      --context loadbalancing-service
+      --dockerfile loadbalancing-service/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/loadbalancer-service:$IMAGE_TAG
 
-    - docker build -t "$CI_REGISTRY_IMAGE/websocket-microservice:$IMAGE_TAG" websocket-microservice
-    - docker push "$CI_REGISTRY_IMAGE/websocket-microservice:$IMAGE_TAG"
+    - /kaniko/executor
+      --context monitoring-microservice
+      --dockerfile monitoring-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/monitoring-microservice:$IMAGE_TAG
 
-    - docker build -t "$CI_REGISTRY_IMAGE/next-frontend:$IMAGE_TAG" frontend
-    - docker push "$CI_REGISTRY_IMAGE/next-frontend:$IMAGE_TAG"
+    - /kaniko/executor
+      --context websocket-microservice
+      --dockerfile websocket-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/websocket-microservice:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context frontend
+      --dockerfile frontend/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/next-frontend:$IMAGE_TAG
 
   only:
     - deploy
@@ -65,10 +82,10 @@ deploy-to-gcloud:
       ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
         set -e
 
-        echo '→ Logging into GitLab Container Registry'
+        echo '→ Login to GitLab Container Registry'
         docker login registry.gitlab.com -u '$CI_REGISTRY_USER' -p '$CI_REGISTRY_PASSWORD'
 
-        echo '→ Deploying Docker Swarm stack'
+        echo '→ Deploy Docker Swarm stack'
         docker stack deploy -c docker-stack.yml energy
 
         echo '✔ Deploy finished successfully'
