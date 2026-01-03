@@ -1,0 +1,78 @@
+stages:
+  - build
+  - deploy
+
+variables:
+  DOCKER_TLS_CERTDIR: ""
+  IMAGE_TAG: latest
+
+# =========================
+# BUILD IMAGES
+# =========================
+build-images:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  privileged: true
+
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/authorization-service:$IMAGE_TAG" auth-microservice
+    - docker push "$CI_REGISTRY_IMAGE/authorization-service:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/userinfo-management-microservice:$IMAGE_TAG" user-microservice
+    - docker push "$CI_REGISTRY_IMAGE/userinfo-management-microservice:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/device-management-microservice:$IMAGE_TAG" device-microservice
+    - docker push "$CI_REGISTRY_IMAGE/device-management-microservice:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/customersupport-microservice:$IMAGE_TAG" customersupport-microservice
+    - docker push "$CI_REGISTRY_IMAGE/customersupport-microservice:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/loadbalancer-service:$IMAGE_TAG" loadbalancing-service
+    - docker push "$CI_REGISTRY_IMAGE/loadbalancer-service:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/monitoring-microservice:$IMAGE_TAG" monitoring-microservice
+    - docker push "$CI_REGISTRY_IMAGE/monitoring-microservice:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/websocket-microservice:$IMAGE_TAG" websocket-microservice
+    - docker push "$CI_REGISTRY_IMAGE/websocket-microservice:$IMAGE_TAG"
+
+    - docker build -t "$CI_REGISTRY_IMAGE/next-frontend:$IMAGE_TAG" frontend
+    - docker push "$CI_REGISTRY_IMAGE/next-frontend:$IMAGE_TAG"
+
+  only:
+    - deploy
+
+# =========================
+# DEPLOY TO GCP VM
+# =========================
+deploy-to-gcloud:
+  stage: deploy
+  image: alpine:latest
+
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+
+  script:
+    - |
+      ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+        set -e
+
+        echo '→ Logging into GitLab Container Registry'
+        docker login registry.gitlab.com -u '$CI_REGISTRY_USER' -p '$CI_REGISTRY_PASSWORD'
+
+        echo '→ Deploying Docker Swarm stack'
+        docker stack deploy -c docker-stack.yml energy
+
+        echo '✔ Deploy finished successfully'
+      "
+
+  only:
+    - deploy
