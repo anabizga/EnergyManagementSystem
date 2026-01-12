@@ -79,17 +79,27 @@ deploy-to-gcloud:
 
   script:
     - |
-      ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
-        set -e
+      echo "Connecting to $SSH_USER@$SSH_HOST"
+      ssh -o StrictHostKeyChecking=no -o IdentitiesOnly=yes -i ~/.ssh/id_rsa \
+        $SSH_USER@$SSH_HOST \
+        CI_REGISTRY_USER="$CI_REGISTRY_USER" \
+        CI_REGISTRY_PASSWORD="$CI_REGISTRY_PASSWORD" << EOF
+          set -e
+          echo "→ Logged into VM"
 
-        echo '→ Login to GitLab Container Registry'
-        docker login registry.gitlab.com -u '$CI_REGISTRY_USER' -p '$CI_REGISTRY_PASSWORD'
+          echo "→ Logging into GitLab Container Registry"
+          echo "$CI_REGISTRY_PASSWORD" | docker login registry.gitlab.com \
+            --username "$CI_REGISTRY_USER" \
+            --password-stdin
 
-        echo '→ Deploy Docker Swarm stack'
-        docker stack deploy -c docker-stack.yml energy
+          echo "→ Enter project directory"
+          cd ~/ds2025_30644_bizga_anamaria_energymanagementsystem
 
-        echo '✔ Deploy finished successfully'
-      "
+          echo "→ Deploying Docker Swarm stack"
+          docker stack deploy -c docker-stack.yml energy
+
+          echo "✔ Deploy finished successfully"
+      EOF
 
   only:
     - deploy
