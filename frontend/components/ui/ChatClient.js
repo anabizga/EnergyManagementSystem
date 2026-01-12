@@ -19,7 +19,7 @@ export default function ChatClient() {
   useEffect(() => {
     if (!user?.id) return;
 
-    const socket = new SockJS("http://35.233.16.101:8085/ws");
+    const socket = new SockJS("http://104.198.208.215:8085/ws");
     const stomp = new Client({
       webSocketFactory: () => socket,
       reconnectDelay: 2000,
@@ -46,7 +46,7 @@ export default function ChatClient() {
     setMessages((prev) => [...prev, { sender: "user", text: input }]);
 
     await fetch(
-      `http://35.233.16.101/api/chat/send?userId=${
+      `http://104.198.208.215/api/chat/send?userId=${
         user.id
       }&message=${encodeURIComponent(input)}`,
       {

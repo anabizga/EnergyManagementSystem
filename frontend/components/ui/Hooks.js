@@ -14,7 +14,7 @@ export default function useOverconsumptionNotifications(currentUserId) {
       return;
     }
 
-    const socket = new SockJS("http://35.233.16.101:8085/ws");
+    const socket = new SockJS("http://104.198.208.215:8085/ws");
     console.log("Connecting to WS...");
 
     const stompClient = new Client({

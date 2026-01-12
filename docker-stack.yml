@@ -10,7 +10,7 @@ services:
     deploy:
       labels:
         - "traefik.enable=true"
-        - "traefik.http.routers.nginx-frontend.rule=Host(`35.233.16.101`)"
+        - "traefik.http.routers.nginx-frontend.rule=Host(`104.198.208.215`)"
         - "traefik.http.routers.nginx-frontend.entrypoints=web"
         - "traefik.http.services.nginx.loadbalancer.server.port=80"
 

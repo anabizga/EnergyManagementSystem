@@ -20,7 +20,7 @@ export default function ChatPage() {
   useEffect(() => {
     if (!user?.id) return;
 
-    const socket = new SockJS("http://35.233.16.101:8085/ws");
+    const socket = new SockJS("http://104.198.208.215:8085/ws");
     const stomp = new Client({
       webSocketFactory: () => socket,
       reconnectDelay: 5000,
@@ -50,7 +50,7 @@ export default function ChatPage() {
 
     const token = Cookies.get("token");
 
-    await fetch("http://35.233.16.101/api/chat/forward", {
+    await fetch("http://104.198.208.215/api/chat/forward", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

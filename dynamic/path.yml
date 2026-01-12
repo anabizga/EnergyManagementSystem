@@ -1,14 +1,14 @@
 http:
   routers:
     nginx-frontend:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/`)"
       entryPoints:
         - web
       service: nginx
       priority: 1
 
     auth-login-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/auth/login`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/auth/login`)"
       entryPoints:
         - web
       middlewares:
@@ -18,7 +18,7 @@ http:
       priority: 30
 
     auth-register-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/auth/register`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/auth/register`)"
       entryPoints:
         - web
       middlewares:
@@ -28,7 +28,7 @@ http:
       priority: 30
 
     auth-protected-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/auth`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/auth`)"
       entryPoints:
         - web
       middlewares:
@@ -39,7 +39,7 @@ http:
       priority: 20
 
     userinfo-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/users`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/users`)"
       entryPoints:
         - web
       middlewares:
@@ -50,7 +50,7 @@ http:
       priority: 20
 
     device-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/devices`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/devices`)"
       entryPoints:
         - web
       middlewares:
@@ -61,7 +61,7 @@ http:
       priority: 20
 
     monitoring-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/consumption`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/consumption`)"
       entryPoints:
         - web
       middlewares:
@@ -72,7 +72,7 @@ http:
       priority: 20
 
     customersupport-api:
-      rule: "Host(`35.233.16.101`) && PathPrefix(`/api/chat`)"
+      rule: "Host(`104.198.208.215`) && PathPrefix(`/api/chat`)"
       entryPoints:
         - web
       middlewares:
@@ -100,7 +100,7 @@ http:
     cors:
       headers:
         accessControlAllowOriginList:
-          - "http://35.233.16.101:3000"
+          - "http://104.198.208.215:3000"
           - "http://localhost:3000"
         accessControlAllowMethods:
           - "GET"
