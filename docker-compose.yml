@@ -1,0 +1,198 @@
+version: "3.9"
+services:
+
+  nginx:
+    image: nginx:latest
+    container_name: nginx
+    volumes:
+      - ./nginx/html:/usr/share/nginx/html:ro
+    networks:
+      - demo_net
+
+  traefik:
+    image: traefik:v3.0
+    container_name: traefik
+    restart: always
+    ports:
+      - "80:80" # The HTTP port
+      # - "443:443" # The HTTPS port
+      - "8080:8080" # Dashboard port
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro" # Traefik can listen to the Docker events
+      - "./traefik.yml:/etc/traefik/traefik.yml:ro" # Static configuration file
+      - "./dynamic:/etc/traefik/dynamic:ro" # Dynamic configuration files
+      - "./logs:/var/log/traefik" # Log files
+    develop: # Enable live reload of dynamic configuration files on Windows, if using Unix based system needs to be commented out
+      watch:
+        - path: ./dynamic                   # watch the whole folder
+          action: restart
+    networks:
+      - demo_net
+
+  user-info-db:
+    image: postgres:16
+    container_name: user-info-db
+    restart: always
+    env_file: "user-info-db.env"
+    ports:
+      - "5433:5432"
+    volumes:
+      - user-info-db:/var/lib/postgresql/data
+    networks:
+      demo_net:
+      
+  credential-db:
+    image: postgres:16
+    container_name: credential-db
+    restart: always
+    env_file: "credential-db.env"
+    ports:
+      - "5434:5432"
+    volumes:
+      - credential-db:/var/lib/postgresql/data
+    networks:
+      demo_net:
+
+  device-db:
+    image: postgres:16
+    container_name: device-db
+    restart: always
+    env_file: "device-db.env"
+    ports:
+      - "5435:5432"
+    volumes:
+      - device-db:/var/lib/postgresql/data
+    networks:
+      demo_net:
+
+  monitoring-db:
+    image: postgres:16
+    container_name: monitoring-db
+    restart: always
+    env_file: "monitoring-db.env"
+    ports:
+      - "5436:5432"
+    volumes:
+      - monitoring-db:/var/lib/postgresql/data
+    networks:
+      demo_net:
+
+  userinfo-management-microservice:
+    build:
+      context: ./user-microservice
+      dockerfile: ./Dockerfile
+    image: userinfo-management-microservice
+    container_name: userinfo-management-microservice
+    ports:
+      - "8081:8080"
+    env_file: "userinfo-microservice.env"
+    networks:
+      demo_net:
+    depends_on:
+      - user-info-db
+     
+  authorization-service:
+    build:
+      context: ./auth-microservice
+      dockerfile: ./Dockerfile
+    image: authorization-service
+    container_name: authorization-service
+    ports:
+      - "8082:8081"
+    env_file: "authorization-service.env"
+    networks:
+      demo_net:
+    depends_on:
+      - credential-db
+      - userinfo-management-microservice
+
+  device-management-microservice:
+    build:
+      context: ./device-microservice
+      dockerfile: ./Dockerfile
+    image: device-management-microservice
+    container_name: device-management-microservice
+    ports:
+      - "8083:8082"
+    env_file: "device-microservice.env"
+    networks:
+      demo_net:
+    depends_on:
+      - device-db
+
+  monitoring-microservice:
+    build:
+      context: ./monitoring-microservice
+      dockerfile: ./Dockerfile
+    image: monitoring-microservice
+    container_name: monitoring-microservice
+    ports:
+      - "8084:8083"
+    env_file: "monitoring-microservice.env"
+    networks:
+      demo_net:
+    depends_on:
+      - monitoring-db
+
+  websocket-microservice:
+    build:
+      context: ./websocket-microservice
+      dockerfile: ./Dockerfile
+    image: websocket-microservice
+    container_name: websocket-microservice
+    ports:
+      - "8085:8084"
+    env_file: "websocket-microservice.env"
+    networks:
+      demo_net:
+
+  customersupport-microservice:
+    build:
+      context: ./customersupport-microservice
+      dockerfile: ./Dockerfile
+    image: customersupport-microservice
+    container_name: customersupport-microservice
+    ports:
+      - "8086:8085"
+    env_file: "customersupport-microservice.env"
+    networks:
+      demo_net:
+
+  loadbalancer-service:
+    build:
+      context: ./loadbalancing-service
+      dockerfile: ./Dockerfile
+    image: loadbalancer-service
+    container_name: loadbalancer-service
+    ports:
+      - "8087:8086"
+    env_file: "loadbalancer-service.env"
+    networks:
+      demo_net:
+
+  next-frontend:
+    build:
+      context: ./frontend
+      dockerfile: ./Dockerfile
+    image: next-frontend
+    container_name: next-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    networks:
+      - demo_net
+    depends_on:
+      - traefik
+      - authorization-service
+      - userinfo-management-microservice
+      - device-management-microservice
+
+volumes:
+  user-info-db:
+  credential-db:
+  device-db:
+  monitoring-db:
+      
+networks:
+  demo_net:
+    driver: bridge

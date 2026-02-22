@@ -1,0 +1,105 @@
+stages:
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: latest
+
+# =========================
+# BUILD IMAGES (KANIKO)
+# =========================
+build-images:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    # Auth la GitLab Container Registry
+    - mkdir -p /kaniko/.docker
+    - |
+      echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" \
+      > /kaniko/.docker/config.json
+
+    # Build + push imagini
+    - /kaniko/executor
+      --context auth-microservice
+      --dockerfile auth-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/authorization-service:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context user-microservice
+      --dockerfile user-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/userinfo-management-microservice:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context device-microservice
+      --dockerfile device-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/device-management-microservice:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context customersupport-microservice
+      --dockerfile customersupport-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/customersupport-microservice:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context loadbalancing-service
+      --dockerfile loadbalancing-service/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/loadbalancer-service:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context monitoring-microservice
+      --dockerfile monitoring-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/monitoring-microservice:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context websocket-microservice
+      --dockerfile websocket-microservice/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/websocket-microservice:$IMAGE_TAG
+
+    - /kaniko/executor
+      --context frontend
+      --dockerfile frontend/Dockerfile
+      --destination $CI_REGISTRY_IMAGE/next-frontend:$IMAGE_TAG
+
+  only:
+    - deploy
+
+# =========================
+# DEPLOY TO GCP VM
+# =========================
+deploy-to-gcloud:
+  stage: deploy
+  image: alpine:latest
+
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+
+  script:
+    - |
+      echo "Connecting to $SSH_USER@$SSH_HOST"
+      ssh -o StrictHostKeyChecking=no -o IdentitiesOnly=yes -i ~/.ssh/id_rsa \
+        $SSH_USER@$SSH_HOST \
+        CI_REGISTRY_USER="$CI_REGISTRY_USER" \
+        CI_REGISTRY_PASSWORD="$CI_REGISTRY_PASSWORD" << EOF
+          set -e
+          echo "→ Logged into VM"
+
+          echo "→ Logging into GitLab Container Registry"
+          echo "$CI_REGISTRY_PASSWORD" | docker login registry.gitlab.com \
+            --username "$CI_REGISTRY_USER" \
+            --password-stdin
+
+          echo "→ Enter project directory"
+          cd ~/ds2025_30644_bizga_anamaria_energymanagementsystem
+
+          echo "→ Deploying Docker Swarm stack"
+          docker stack deploy -c docker-stack.yml energy
+
+          echo "✔ Deploy finished successfully"
+      EOF
+
+  only:
+    - deploy
